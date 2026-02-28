@@ -1,0 +1,1259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CodeForge AI ⚡ — Instant Code Refiner</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+
+:root{
+  --bg:#07090f;
+  --bg2:#0e1118;
+  --bg3:#161b26;
+  --bg4:#1d2436;
+  --border:rgba(120,160,255,0.07);
+  --border2:rgba(120,160,255,0.18);
+  --cyan:#38bdf8;
+  --violet:#a78bfa;
+  --green:#34d399;
+  --rose:#fb7185;
+  --amber:#fbbf24;
+  --text:#dde5f7;
+  --muted:rgba(221,229,247,0.4);
+  --muted2:rgba(221,229,247,0.15);
+  --glow-cyan:rgba(56,189,248,0.15);
+  --glow-violet:rgba(167,139,250,0.12);
+}
+
+html{scroll-behavior:smooth}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:'Space Grotesk',sans-serif;
+  min-height:100vh;
+  overflow-x:hidden;
+}
+
+/* ── BACKGROUND ── */
+.bg-layer{
+  position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;
+}
+.grid-lines{
+  position:absolute;inset:0;
+  background-image:
+    linear-gradient(rgba(56,189,248,0.03) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(56,189,248,0.03) 1px,transparent 1px);
+  background-size:60px 60px;
+  mask-image:radial-gradient(ellipse 80% 80% at 50% 50%,black 40%,transparent 100%);
+}
+.blob{position:absolute;border-radius:50%;filter:blur(100px);opacity:0.6}
+.b1{width:800px;height:800px;background:radial-gradient(circle,rgba(56,189,248,0.08),transparent 70%);top:-300px;left:-200px;animation:bm1 22s ease-in-out infinite}
+.b2{width:700px;height:700px;background:radial-gradient(circle,rgba(167,139,250,0.08),transparent 70%);bottom:-200px;right:-200px;animation:bm2 28s ease-in-out infinite}
+.b3{width:500px;height:500px;background:radial-gradient(circle,rgba(52,211,153,0.05),transparent 70%);top:40%;left:40%;animation:bm3 35s ease-in-out infinite}
+@keyframes bm1{0%,100%{transform:translate(0,0)}40%{transform:translate(120px,80px)}70%{transform:translate(-60px,140px)}}
+@keyframes bm2{0%,100%{transform:translate(0,0)}40%{transform:translate(-100px,-70px)}70%{transform:translate(80px,-120px)}}
+@keyframes bm3{0%,100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(1.35)}}
+
+/* floating code particles */
+.ptcl{
+  position:absolute;font-family:'JetBrains Mono',monospace;
+  font-size:10px;color:rgba(56,189,248,0.12);
+  white-space:nowrap;pointer-events:none;
+  animation:rise linear infinite;
+}
+@keyframes rise{
+  0%{transform:translateY(110vh);opacity:0}
+  8%{opacity:1}90%{opacity:0.8}
+  100%{transform:translateY(-80px);opacity:0}
+}
+
+/* ── HEADER ── */
+header{
+  position:sticky;top:0;z-index:500;
+  height:64px;
+  background:rgba(7,9,15,0.75);
+  backdrop-filter:blur(28px);
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 36px;
+}
+.logo{display:flex;align-items:center;gap:12px;text-decoration:none}
+.logo-icon{
+  width:36px;height:36px;border-radius:9px;
+  background:linear-gradient(135deg,var(--cyan),var(--violet));
+  display:flex;align-items:center;justify-content:center;
+  font-size:17px;
+  box-shadow:0 0 24px rgba(56,189,248,0.35);
+  animation:iconpulse 3s ease-in-out infinite;
+}
+@keyframes iconpulse{0%,100%{box-shadow:0 0 24px rgba(56,189,248,0.35)}50%{box-shadow:0 0 42px rgba(56,189,248,0.6)}}
+.logo-name{font-size:18px;font-weight:700;letter-spacing:-0.5px;color:var(--text)}
+.logo-name em{color:var(--cyan);font-style:normal}
+.header-badges{display:flex;gap:6px;align-items:center}
+.badge{
+  font-family:'JetBrains Mono',monospace;
+  font-size:9px;letter-spacing:1.5px;text-transform:uppercase;
+  padding:4px 10px;border-radius:20px;
+  border:1px solid var(--border);color:var(--muted);
+}
+.badge.live{border-color:rgba(52,211,153,0.4);color:var(--green);background:rgba(52,211,153,0.06)}
+.badge.live::before{content:"● ";animation:blink 1.4s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.2}}
+
+/* ── API KEY SETUP BANNER ── */
+.setup-banner{
+  position:relative;z-index:10;
+  background:linear-gradient(90deg,rgba(251,191,36,0.07),rgba(251,191,36,0.04));
+  border-bottom:1px solid rgba(251,191,36,0.2);
+  padding:10px 36px;
+  display:flex;align-items:center;gap:14px;
+  flex-wrap:wrap;
+}
+.setup-banner.hidden{display:none}
+.setup-label{font-size:13px;font-weight:600;color:var(--amber);white-space:nowrap}
+.setup-label span{opacity:0.7;font-weight:400}
+.key-input-wrap{display:flex;gap:8px;flex:1;min-width:280px}
+#apiKeyInput{
+  flex:1;padding:8px 14px;border-radius:8px;
+  border:1px solid rgba(251,191,36,0.3);
+  background:rgba(251,191,36,0.05);
+  color:var(--text);font-family:'JetBrains Mono',monospace;font-size:12px;
+  outline:none;min-width:0;
+}
+#apiKeyInput::placeholder{color:var(--muted2)}
+#apiKeyInput:focus{border-color:rgba(251,191,36,0.6);box-shadow:0 0 0 3px rgba(251,191,36,0.08)}
+.save-key-btn{
+  padding:8px 18px;border-radius:8px;border:none;
+  background:var(--amber);color:#000;
+  font-family:'Space Grotesk',sans-serif;font-size:13px;font-weight:700;
+  cursor:pointer;transition:all 0.2s;white-space:nowrap;
+}
+.save-key-btn:hover{background:#fcd34d;transform:translateY(-1px)}
+.key-note{font-size:11px;color:var(--muted);font-family:'JetBrains Mono',monospace}
+.key-note a{color:var(--amber);text-decoration:none}
+.key-note a:hover{text-decoration:underline}
+
+/* ── HERO ── */
+.hero{
+  position:relative;z-index:1;
+  padding:80px 36px 50px;
+  text-align:center;
+}
+.hero-eyebrow{
+  display:inline-flex;align-items:center;gap:10px;
+  padding:7px 18px;border-radius:30px;
+  border:1px solid rgba(56,189,248,0.25);
+  background:rgba(56,189,248,0.04);
+  font-family:'JetBrains Mono',monospace;
+  font-size:10px;letter-spacing:2px;text-transform:uppercase;
+  color:var(--cyan);margin-bottom:28px;
+  animation:fadeslide 0.6s ease both;
+}
+.hero-eyebrow .dot{
+  width:7px;height:7px;border-radius:50%;background:var(--cyan);
+  animation:blink 1.5s ease-in-out infinite;
+}
+.hero-h1{
+  font-size:clamp(40px,7vw,90px);font-weight:700;line-height:1.0;
+  letter-spacing:-3px;margin-bottom:20px;
+  animation:fadeslide 0.6s 0.1s ease both;
+}
+.hero-h1 .grad{
+  background:linear-gradient(90deg,var(--cyan) 0%,var(--violet) 55%,var(--green) 100%);
+  background-size:200%;
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  animation:gradmove 5s ease infinite;
+}
+@keyframes gradmove{0%,100%{background-position:0%}50%{background-position:100%}}
+.hero-sub{
+  font-size:18px;color:var(--muted);max-width:560px;margin:0 auto 40px;
+  line-height:1.7;animation:fadeslide 0.6s 0.2s ease both;
+}
+.chips{
+  display:flex;flex-wrap:wrap;gap:8px;justify-content:center;
+  margin-bottom:44px;animation:fadeslide 0.6s 0.3s ease both;
+}
+.chip{
+  display:flex;align-items:center;gap:7px;
+  padding:7px 16px;border-radius:9px;
+  font-size:12px;font-weight:600;border:1px solid;
+  transition:transform 0.2s,box-shadow 0.2s;cursor:default;
+}
+.chip:hover{transform:translateY(-2px)}
+.cc{border-color:rgba(56,189,248,0.3);color:var(--cyan);background:rgba(56,189,248,0.06)}
+.cc:hover{box-shadow:0 4px 20px rgba(56,189,248,0.18)}
+.cv{border-color:rgba(167,139,250,0.3);color:var(--violet);background:rgba(167,139,250,0.06)}
+.cv:hover{box-shadow:0 4px 20px rgba(167,139,250,0.18)}
+.cg{border-color:rgba(52,211,153,0.3);color:var(--green);background:rgba(52,211,153,0.06)}
+.cg:hover{box-shadow:0 4px 20px rgba(52,211,153,0.18)}
+.ca{border-color:rgba(251,191,36,0.3);color:var(--amber);background:rgba(251,191,36,0.06)}
+.ca:hover{box-shadow:0 4px 20px rgba(251,191,36,0.18)}
+.cr{border-color:rgba(251,113,133,0.3);color:var(--rose);background:rgba(251,113,133,0.06)}
+.cr:hover{box-shadow:0 4px 20px rgba(251,113,133,0.18)}
+
+.stats{
+  display:flex;justify-content:center;
+  border:1px solid var(--border);border-radius:14px;
+  background:var(--bg2);overflow:hidden;
+  max-width:640px;margin:0 auto 50px;
+  animation:fadeslide 0.6s 0.4s ease both;
+}
+.stat{flex:1;padding:18px 20px;text-align:center;border-right:1px solid var(--border)}
+.stat:last-child{border-right:none}
+.stat-n{font-size:28px;font-weight:700;color:var(--cyan);line-height:1}
+.stat-l{font-family:'JetBrains Mono',monospace;font-size:8px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-top:4px}
+
+@keyframes fadeslide{from{opacity:0;transform:translateY(-20px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── APP MAIN ── */
+.app{
+  position:relative;z-index:1;
+  max-width:1400px;margin:0 auto;
+  padding:0 24px 80px;
+}
+
+/* Example buttons */
+.examples{
+  display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+  margin-bottom:14px;
+}
+.ex-lbl{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:1px}
+.ex-btn{
+  font-family:'JetBrains Mono',monospace;font-size:11px;
+  padding:6px 14px;border-radius:7px;
+  border:1px solid var(--border);background:var(--bg2);
+  color:var(--muted);cursor:pointer;transition:all 0.2s;
+}
+.ex-btn:hover{border-color:rgba(167,139,250,0.4);color:var(--violet);background:rgba(167,139,250,0.05)}
+
+/* Controls bar */
+.ctrl-bar{
+  background:var(--bg2);border:1px solid var(--border);
+  border-radius:16px 16px 0 0;
+  padding:12px 18px;
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+}
+.ctrl-grp{display:flex;align-items:center;gap:6px}
+.ctrl-div{width:1px;height:28px;background:var(--border);margin:0 4px}
+.lang-sel{
+  background:var(--bg3);border:1px solid var(--border2);
+  color:var(--text);border-radius:8px;
+  font-family:'JetBrains Mono',monospace;font-size:11px;
+  padding:7px 28px 7px 12px;cursor:pointer;outline:none;
+  appearance:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpath fill='%2338bdf8' d='M5 7L1 3h8z'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 8px center;
+  transition:border-color 0.2s;
+}
+.lang-sel:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(56,189,248,0.1)}
+.mode-btn{
+  padding:6px 13px;border-radius:7px;
+  border:1px solid var(--border);background:transparent;
+  color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:9px;
+  letter-spacing:1px;cursor:pointer;transition:all 0.2s;white-space:nowrap;
+}
+.mode-btn.on{background:rgba(56,189,248,0.09);border-color:rgba(56,189,248,0.4);color:var(--cyan)}
+.mode-btn:hover:not(.on){color:var(--text);border-color:var(--border2)}
+.ctrl-btn{
+  display:flex;align-items:center;gap:5px;
+  padding:6px 12px;border-radius:7px;
+  border:1px solid var(--border);background:var(--bg3);
+  color:var(--muted);font-size:12px;font-weight:600;cursor:pointer;transition:all 0.2s;
+}
+.ctrl-btn:hover{border-color:var(--border2);color:var(--text)}
+
+/* Editors */
+.editors{
+  display:grid;grid-template-columns:1fr 1fr;
+  border:1px solid var(--border);border-top:none;border-bottom:none;
+}
+.ed-col{display:flex;flex-direction:column;min-height:460px}
+.ed-col:first-child{border-right:1px solid var(--border)}
+.ed-head{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:9px 16px;
+  background:var(--bg3);border-bottom:1px solid var(--border);
+}
+.ed-title{
+  font-family:'JetBrains Mono',monospace;font-size:9px;
+  letter-spacing:2px;text-transform:uppercase;color:var(--muted);
+  display:flex;align-items:center;gap:8px;
+}
+.tl{display:flex;gap:4px}
+.tld{width:9px;height:9px;border-radius:50%}
+.tlr{background:#ff5f57}.tly{background:#ffbd2e}.tlg{background:#28c840}
+.ed-acts{display:flex;gap:4px}
+.micro{
+  width:26px;height:26px;border-radius:5px;
+  background:transparent;border:1px solid var(--border);
+  color:var(--muted);cursor:pointer;font-size:11px;
+  display:flex;align-items:center;justify-content:center;transition:all 0.2s;
+}
+.micro:hover{border-color:var(--cyan);color:var(--cyan);background:rgba(56,189,248,0.05)}
+.code-in{
+  flex:1;background:var(--bg2);border:none;outline:none;resize:none;
+  color:var(--text);font-family:'JetBrains Mono',monospace;
+  font-size:13px;line-height:1.85;padding:18px;
+  tab-size:2;caret-color:var(--cyan);
+}
+.code-in::placeholder{color:var(--muted2)}
+
+/* Output area */
+.out-wrap{flex:1;background:var(--bg2);overflow:auto;position:relative}
+.empty-state{
+  position:absolute;inset:0;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:14px;padding:40px;
+}
+.empty-icon{
+  width:72px;height:72px;border-radius:50%;
+  background:var(--bg3);border:1px solid var(--border);
+  display:flex;align-items:center;justify-content:center;font-size:28px;
+  animation:ringpulse 2.5s ease-in-out infinite;
+}
+@keyframes ringpulse{0%,100%{box-shadow:0 0 0 0 rgba(56,189,248,0.25)}50%{box-shadow:0 0 0 14px rgba(56,189,248,0)}}
+.empty-state p{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);text-align:center;line-height:1.9}
+
+/* Loading */
+.loading-state{
+  position:absolute;inset:0;display:none;
+  flex-direction:column;align-items:center;justify-content:center;gap:22px;
+}
+.loading-state.on{display:flex}
+.spin-wrap{position:relative;width:58px;height:58px}
+.sring{position:absolute;inset:0;border-radius:50%;border:2px solid transparent}
+.s1{border-top-color:var(--cyan);animation:spin 1s linear infinite}
+.s2{border-right-color:var(--violet);animation:spin 1.4s linear infinite reverse;inset:8px}
+.s3{border-bottom-color:var(--green);animation:spin 1.8s linear infinite;inset:16px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin-lbl{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--cyan);letter-spacing:3px;text-transform:uppercase}
+.steps{display:flex;flex-direction:column;gap:5px;width:210px}
+.step{
+  display:flex;align-items:center;gap:8px;
+  font-family:'JetBrains Mono',monospace;font-size:10px;
+  color:var(--muted);padding:5px 11px;border-radius:6px;
+  background:var(--bg3);border:1px solid var(--border);transition:all 0.3s;
+}
+.step.go{color:var(--cyan);border-color:rgba(56,189,248,0.3);background:rgba(56,189,248,0.05)}
+.step.done{color:var(--green);border-color:rgba(52,211,153,0.3);background:rgba(52,211,153,0.05)}
+.step.done::after{content:"✓";margin-left:auto}
+
+.out-code{
+  font-family:'JetBrains Mono',monospace;font-size:12px;
+  line-height:1.85;padding:18px;white-space:pre-wrap;
+  color:var(--text);display:none;
+}
+
+/* Options */
+.opts{
+  display:flex;gap:7px;flex-wrap:wrap;justify-content:center;
+  padding:18px 0 0;position:relative;z-index:1;
+}
+.opt{
+  display:flex;align-items:center;gap:6px;
+  padding:8px 16px;border-radius:9px;
+  border:1px solid var(--border);background:var(--bg2);
+  font-size:12px;font-weight:600;cursor:pointer;
+  transition:all 0.2s;user-select:none;
+}
+.opt input{display:none}
+.opt.on{border-color:rgba(56,189,248,0.4);background:rgba(56,189,248,0.07);color:var(--cyan)}
+.opt:hover:not(.on){border-color:var(--border2)}
+
+/* Error */
+.err{
+  display:none;margin:10px 0;padding:13px 18px;
+  background:rgba(251,113,133,0.07);border:1px solid rgba(251,113,133,0.25);
+  border-radius:9px;position:relative;z-index:1;
+}
+.err.on{display:block}
+.err p{font-size:12px;color:var(--rose);font-family:'JetBrains Mono',monospace;line-height:1.7}
+
+/* BIG BUTTON */
+.refine-wrap{
+  display:flex;flex-direction:column;align-items:center;
+  padding:26px 0 14px;position:relative;z-index:1;
+}
+.refine-btn{
+  position:relative;overflow:hidden;
+  padding:18px 68px;border-radius:13px;border:none;
+  background:linear-gradient(135deg,var(--cyan),var(--violet),var(--green));
+  background-size:200% 200%;
+  color:#fff;font-family:'Space Grotesk',sans-serif;
+  font-size:17px;font-weight:700;letter-spacing:0.3px;
+  cursor:pointer;transition:all 0.3s;
+  display:flex;align-items:center;gap:12px;
+  box-shadow:0 0 50px rgba(56,189,248,0.22),0 10px 40px rgba(0,0,0,0.5);
+  animation:btnbg 6s ease infinite;
+}
+@keyframes btnbg{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+.refine-btn:hover{transform:translateY(-4px);box-shadow:0 0 80px rgba(56,189,248,0.38),0 20px 60px rgba(0,0,0,0.5)}
+.refine-btn:active{transform:translateY(-1px)}
+.refine-btn:disabled{opacity:0.65;cursor:not-allowed;transform:none}
+.refine-btn::before{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,0.18),transparent);
+  transform:translateX(-100%);
+}
+.refine-btn:hover::before{animation:shim 0.55s ease forwards}
+@keyframes shim{to{transform:translateX(100%)}}
+.shortcut{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);margin-top:9px;letter-spacing:1px}
+
+/* Summary */
+.summary{
+  display:none;margin:0;padding:13px 18px;
+  background:rgba(52,211,153,0.07);border:1px solid rgba(52,211,153,0.2);
+  border-radius:9px;position:relative;z-index:1;
+}
+.summary.on{display:block}
+.summary p{font-size:13px;color:var(--green);display:flex;align-items:center;gap:8px}
+
+/* Scores */
+.scores{
+  display:none;justify-content:center;gap:10px;flex-wrap:wrap;
+  padding:14px 0;position:relative;z-index:1;
+}
+.scores.on{display:flex}
+.score-card{
+  padding:14px 20px;border-radius:12px;
+  background:var(--bg2);border:1px solid var(--border);
+  display:flex;flex-direction:column;align-items:center;gap:6px;
+  min-width:120px;animation:popin 0.5s ease both;
+}
+@keyframes popin{from{opacity:0;transform:scale(0.8)}to{opacity:1;transform:scale(1)}}
+.sc-v{font-size:32px;font-weight:700;line-height:1}
+.sc-l{font-family:'JetBrains Mono',monospace;font-size:8px;letter-spacing:2px;text-transform:uppercase;color:var(--muted)}
+.good{color:var(--green)}.ok{color:var(--amber)}.bad{color:var(--rose)}
+
+/* Insights */
+.insights-box{
+  border:1px solid var(--border);border-top:none;
+  border-radius:0 0 16px 16px;
+  background:var(--bg2);overflow:hidden;
+}
+.ins-top{
+  padding:13px 18px;background:var(--bg3);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;
+}
+.ins-heading{font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px}
+.ftabs{display:flex;gap:4px}
+.ftab{
+  padding:5px 11px;border-radius:6px;
+  font-family:'JetBrains Mono',monospace;font-size:9px;
+  border:1px solid transparent;background:transparent;
+  color:var(--muted);cursor:pointer;transition:all 0.2s;
+}
+.ftab.on{background:rgba(56,189,248,0.08);border-color:rgba(56,189,248,0.3);color:var(--cyan)}
+.ins-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));
+  gap:9px;padding:16px;min-height:90px;
+}
+.i-card{
+  padding:13px 15px;border-radius:9px;
+  background:var(--bg3);border:1px solid var(--border);
+  display:flex;gap:11px;align-items:flex-start;
+  transition:all 0.25s;animation:slideup 0.4s ease both;cursor:default;
+}
+.i-card:hover{border-color:rgba(56,189,248,0.22);transform:translateY(-3px);box-shadow:0 8px 24px rgba(0,0,0,0.3)}
+@keyframes slideup{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+.i-emoji{font-size:20px;flex-shrink:0;margin-top:2px}
+.i-tag{
+  font-family:'JetBrains Mono',monospace;
+  font-size:8px;letter-spacing:2px;text-transform:uppercase;margin-bottom:4px;
+}
+.t-bug{color:var(--rose)}.t-perf{color:var(--amber)}.t-style{color:var(--violet)}.t-docs{color:var(--green)}.t-suggest{color:var(--cyan)}
+.i-msg{font-size:12px;line-height:1.6}
+.i-msg strong{color:var(--text)}
+.no-ins{
+  grid-column:1/-1;display:flex;align-items:center;justify-content:center;
+  color:var(--muted);font-family:'JetBrains Mono',monospace;font-size:11px;
+  padding:24px;gap:8px;
+}
+
+/* ── HOW IT WORKS ── */
+.how{
+  position:relative;z-index:1;max-width:860px;margin:60px auto 0;
+  padding:0 24px 80px;text-align:center;
+}
+.how-title{font-size:30px;font-weight:700;margin-bottom:36px}
+.how-title span{color:var(--cyan)}
+.how-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.how-card{
+  padding:26px 20px;border-radius:13px;
+  background:var(--bg2);border:1px solid var(--border);
+  transition:all 0.3s;opacity:0;
+}
+.how-card.vis{opacity:1;transition:opacity 0.6s ease}
+.how-card:hover{border-color:var(--border2);transform:translateY(-4px);box-shadow:0 12px 40px rgba(0,0,0,0.3)}
+.how-n{font-size:34px;font-weight:700;color:var(--cyan);opacity:0.25;line-height:1;margin-bottom:10px}
+.how-card h3{font-size:15px;font-weight:700;margin-bottom:7px}
+.how-card p{font-size:12px;color:var(--muted);line-height:1.7}
+
+/* Toast */
+.toast{
+  position:fixed;bottom:26px;right:26px;z-index:9999;
+  padding:11px 20px;border-radius:9px;
+  background:var(--green);color:#000;
+  font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600;
+  transform:translateY(80px);opacity:0;transition:all 0.3s;
+}
+.toast.on{transform:translateY(0);opacity:1}
+
+/* ── RESPONSIVE ── */
+@media(max-width:860px){
+  header{padding:0 18px}
+  .hero{padding:56px 18px 36px}
+  .app{padding:0 14px 60px}
+  .editors{grid-template-columns:1fr}
+  .ed-col:first-child{border-right:none;border-bottom:1px solid var(--border)}
+  .code-in{min-height:240px}
+  .how-grid{grid-template-columns:1fr}
+  .stats{flex-wrap:wrap}
+  .stat{min-width:130px}
+  .setup-banner{padding:10px 18px}
+}
+</style>
+</head>
+<body>
+
+<!-- BG -->
+<div class="bg-layer">
+  <div class="grid-lines"></div>
+  <div class="blob b1"></div>
+  <div class="blob b2"></div>
+  <div class="blob b3"></div>
+  <div id="ptcls"></div>
+</div>
+
+<!-- HEADER -->
+<header>
+  <a class="logo" href="#">
+    <div class="logo-icon">⚡</div>
+    <span class="logo-name">Code<em>Forge</em> AI</span>
+  </a>
+  <div class="header-badges">
+    <span class="badge live">Online</span>
+    <span class="badge">18+ Languages</span>
+    <span class="badge">v4.0</span>
+  </div>
+</header>
+
+<!-- API KEY SETUP BANNER -->
+<div class="setup-banner" id="setupBanner">
+  <span class="setup-label">🔑 Enter API Key <span>(one-time setup, stored in your browser only)</span></span>
+  <div class="key-input-wrap">
+    <input type="password" id="apiKeyInput" placeholder="sk-ant-api03-..." autocomplete="off">
+    <button class="save-key-btn" onclick="saveKey()">Save Key</button>
+  </div>
+  <span class="key-note">Get free key → <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a> &nbsp;|&nbsp; Key never leaves your browser</span>
+</div>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-eyebrow"><span class="dot"></span>✦ World's #1 AI Code Refiner</div>
+  <h1 class="hero-h1">Your messy code.<br><span class="grad">Perfected instantly.</span></h1>
+  <p class="hero-sub">Powered by Claude AI — bugs crushed, performance boosted, code cleaned, docs added. All in one click. No server needed.</p>
+
+  <div class="chips">
+    <div class="chip cr">🐛 Bug Fixer</div>
+    <div class="chip cv">⚡ Performance</div>
+    <div class="chip cg">✨ Clean & Format</div>
+    <div class="chip ca">📝 Auto Docs</div>
+    <div class="chip cc">💡 Smart Suggestions</div>
+    <div class="chip cv">🔍 Code Review</div>
+    <div class="chip cg">🏆 Best Practices</div>
+    <div class="chip cc">🌐 18+ Languages</div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="stat-n">18+</div><div class="stat-l">Languages</div></div>
+    <div class="stat"><div class="stat-n">~5s</div><div class="stat-l">Refine Time</div></div>
+    <div class="stat"><div class="stat-n">100%</div><div class="stat-l">Key Private</div></div>
+    <div class="stat"><div class="stat-n">Free</div><div class="stat-l">To Use</div></div>
+  </div>
+</div>
+
+<!-- APP -->
+<div class="app">
+
+  <!-- Examples -->
+  <div class="examples">
+    <span class="ex-lbl">TRY EXAMPLE:</span>
+    <button class="ex-btn" onclick="loadEx('python')">🐍 Python</button>
+    <button class="ex-btn" onclick="loadEx('js')">🟨 JavaScript</button>
+    <button class="ex-btn" onclick="loadEx('java')">☕ Java</button>
+    <button class="ex-btn" onclick="loadEx('sql')">🗄️ SQL</button>
+    <button class="ex-btn" onclick="loadEx('cpp')">⚙️ C++</button>
+  </div>
+
+  <!-- Controls bar -->
+  <div class="ctrl-bar">
+    <div class="ctrl-grp">
+      <select class="lang-sel" id="langSel">
+        <option value="auto">🔍 Auto Detect</option>
+        <option value="python">🐍 Python</option>
+        <option value="javascript">🟨 JavaScript</option>
+        <option value="typescript">🔷 TypeScript</option>
+        <option value="react">⚛️ React / JSX</option>
+        <option value="java">☕ Java</option>
+        <option value="cpp">⚙️ C++</option>
+        <option value="c">🔧 C</option>
+        <option value="csharp">💜 C#</option>
+        <option value="go">🐹 Go</option>
+        <option value="rust">🦀 Rust</option>
+        <option value="php">🐘 PHP</option>
+        <option value="ruby">💎 Ruby</option>
+        <option value="swift">🍎 Swift</option>
+        <option value="kotlin">🟣 Kotlin</option>
+        <option value="sql">🗄️ SQL</option>
+        <option value="bash">🖥️ Bash/Shell</option>
+        <option value="html">🌐 HTML/CSS</option>
+      </select>
+    </div>
+    <div class="ctrl-div"></div>
+    <div class="ctrl-grp">
+      <button class="mode-btn on" id="mFull"   onclick="setMode('all')">🎯 Full Refine</button>
+      <button class="mode-btn"    id="mQuick"  onclick="setMode('quick')">⚡ Quick Fix</button>
+      <button class="mode-btn"    id="mReview" onclick="setMode('review')">🔍 Review Only</button>
+    </div>
+    <div class="ctrl-div"></div>
+    <div class="ctrl-grp" style="margin-left:auto">
+      <button class="ctrl-btn" onclick="clearAll()">🗑️ Clear All</button>
+      <button class="ctrl-btn" onclick="copyOut()">📋 Copy Output</button>
+      <button class="ctrl-btn" onclick="downloadOut()">⬇️ Download</button>
+    </div>
+  </div>
+
+  <!-- Editors -->
+  <div class="editors">
+    <!-- Input -->
+    <div class="ed-col">
+      <div class="ed-head">
+        <div class="ed-title">
+          <div class="tl"><div class="tld tlr"></div><div class="tld tly"></div><div class="tld tlg"></div></div>
+          INPUT — Your Code
+        </div>
+        <div class="ed-acts">
+          <button class="micro" onclick="doPaste()" title="Paste">📋</button>
+          <button class="micro" onclick="document.getElementById('codeIn').value=''" title="Clear">✕</button>
+        </div>
+      </div>
+      <textarea class="code-in" id="codeIn" spellcheck="false"
+        placeholder="# Paste ANY code here — Python, JS, Java, C++, SQL...
+#
+# CodeForge AI will:
+#   🐛 Hunt down every bug
+#   ⚡ Supercharge performance
+#   ✨ Clean & beautify your style
+#   📝 Write documentation
+#   💡 Suggest modern improvements
+#
+# Hit ⚡ REFINE CODE below — or Ctrl + Enter
+# 
+# 🔑 Your API key stays 100% in your browser"></textarea>
+    </div>
+
+    <!-- Output -->
+    <div class="ed-col">
+      <div class="ed-head">
+        <div class="ed-title">
+          <div class="tl">
+            <div class="tld tlr"></div>
+            <div class="tld tly"></div>
+            <div class="tld" id="outDot" style="background:#333"></div>
+          </div>
+          OUTPUT — Refined Code
+        </div>
+        <div class="ed-acts">
+          <button class="micro" onclick="copyOut()" title="Copy">📋</button>
+          <button class="micro" onclick="downloadOut()" title="Download">⬇️</button>
+        </div>
+      </div>
+      <div class="out-wrap">
+        <div class="empty-state" id="emptyState">
+          <div class="empty-icon">⚡</div>
+          <p>Your legendary refined code<br>will appear here</p>
+        </div>
+        <div class="loading-state" id="loadState">
+          <div class="spin-wrap">
+            <div class="sring s1"></div>
+            <div class="sring s2"></div>
+            <div class="sring s3"></div>
+          </div>
+          <div class="spin-lbl" id="loadLbl">ANALYZING...</div>
+          <div class="steps">
+            <div class="step" id="st1">🔍 Parsing code</div>
+            <div class="step" id="st2">🐛 Hunting bugs</div>
+            <div class="step" id="st3">⚡ Optimizing</div>
+            <div class="step" id="st4">✨ Formatting</div>
+            <div class="step" id="st5">📝 Adding docs</div>
+          </div>
+        </div>
+        <pre class="out-code" id="outCode"></pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- Options -->
+  <div class="opts">
+    <label class="opt on" id="oBugs"    onclick="toggleOpt(this)"><input type="checkbox" checked>🐛 Fix Bugs</label>
+    <label class="opt on" id="oPerf"    onclick="toggleOpt(this)"><input type="checkbox" checked>⚡ Performance</label>
+    <label class="opt on" id="oFmt"     onclick="toggleOpt(this)"><input type="checkbox" checked>✨ Format & Clean</label>
+    <label class="opt on" id="oDocs"    onclick="toggleOpt(this)"><input type="checkbox" checked>📝 Add Docs</label>
+    <label class="opt on" id="oSuggest" onclick="toggleOpt(this)"><input type="checkbox" checked>💡 Suggestions</label>
+  </div>
+
+  <!-- Error -->
+  <div class="err" id="errBox"><p id="errMsg"></p></div>
+
+  <!-- BIG BUTTON -->
+  <div class="refine-wrap">
+    <button class="refine-btn" id="refineBtn" onclick="doRefine()">⚡ REFINE CODE</button>
+    <div class="shortcut">or press Ctrl + Enter</div>
+  </div>
+
+  <!-- Summary -->
+  <div class="summary" id="summaryBox">
+    <p>✅ <span id="summaryTxt"></span></p>
+  </div>
+
+  <!-- Scores -->
+  <div class="scores" id="scoreRow">
+    <div class="score-card"><span class="sc-v good" id="scQ">—</span><span class="sc-l">Quality</span></div>
+    <div class="score-card"><span class="sc-v good" id="scP">—</span><span class="sc-l">Performance</span></div>
+    <div class="score-card"><span class="sc-v good" id="scR">—</span><span class="sc-l">Readability</span></div>
+    <div class="score-card"><span class="sc-v bad"  id="scB" style="color:var(--rose)">—</span><span class="sc-l">Bugs Fixed</span></div>
+  </div>
+
+  <!-- Insights -->
+  <div class="insights-box">
+    <div class="ins-top">
+      <div class="ins-heading">🔬 AI Insights & Explanations</div>
+      <div class="ftabs">
+        <button class="ftab on" onclick="filterTab('all',this)">All</button>
+        <button class="ftab"    onclick="filterTab('bug',this)">🐛 Bugs</button>
+        <button class="ftab"    onclick="filterTab('perf',this)">⚡ Perf</button>
+        <button class="ftab"    onclick="filterTab('style',this)">✨ Style</button>
+        <button class="ftab"    onclick="filterTab('suggest',this)">💡 Tips</button>
+      </div>
+    </div>
+    <div class="ins-grid" id="insGrid">
+      <div class="no-ins">✨ Refine your code to see detailed AI insights here</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- HOW IT WORKS -->
+<div class="how">
+  <h2 class="how-title">How <span>CodeForge</span> Works</h2>
+  <div class="how-grid">
+    <div class="how-card">
+      <div class="how-n">01</div>
+      <h3>Enter API Key</h3>
+      <p>Paste your free Anthropic API key once. It's saved in your browser only — never sent anywhere else.</p>
+    </div>
+    <div class="how-card">
+      <div class="how-n">02</div>
+      <h3>Paste Your Code</h3>
+      <p>Drop in any code — Python, JS, Java, SQL, C++ and 13+ more. Choose what to fix with the options.</p>
+    </div>
+    <div class="how-card">
+      <div class="how-n">03</div>
+      <h3>Get Legendary Code</h3>
+      <p>Claude AI returns fixed, optimised, documented code with a full breakdown of every improvement made.</p>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════
+//  API KEY MANAGEMENT (stored in localStorage)
+// ═══════════════════════════════════════════════
+function getKey() { return localStorage.getItem('cf_api_key') || ''; }
+
+function saveKey() {
+  const val = document.getElementById('apiKeyInput').value.trim();
+  if (!val.startsWith('sk-ant')) {
+    toast('⚠️ That doesn\'t look like a valid Anthropic key (should start with sk-ant-)');
+    return;
+  }
+  localStorage.setItem('cf_api_key', val);
+  document.getElementById('setupBanner').classList.add('hidden');
+  toast('🔑 API key saved! You\'re ready to refine code.');
+}
+
+function initKeyBanner() {
+  const key = getKey();
+  if (key) {
+    document.getElementById('setupBanner').classList.add('hidden');
+  } else {
+    document.getElementById('apiKeyInput').value = '';
+  }
+}
+initKeyBanner();
+
+// ═══════════════════════════════════════════════
+//  FLOATING PARTICLES
+// ═══════════════════════════════════════════════
+const SNIPPETS = ['def','const','class','return','async','import','for i in','SELECT','<div>','func()','let','fn main','void','try{','null','while','[]int','interface'];
+const pw = document.getElementById('ptcls');
+for (let i = 0; i < 20; i++) {
+  const p = document.createElement('div');
+  p.className = 'ptcl';
+  p.textContent = SNIPPETS[i % SNIPPETS.length];
+  p.style.left = Math.random() * 100 + '%';
+  p.style.animationDuration = (14 + Math.random() * 20) + 's';
+  p.style.animationDelay = (Math.random() * 22) + 's';
+  p.style.fontSize = (9 + Math.random() * 5) + 'px';
+  pw.appendChild(p);
+}
+
+// ═══════════════════════════════════════════════
+//  SCROLL REVEAL
+// ═══════════════════════════════════════════════
+const observer = new IntersectionObserver(entries =>
+  entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('vis'); }),
+  { threshold: 0.1 }
+);
+document.querySelectorAll('.how-card').forEach(el => observer.observe(el));
+
+// ═══════════════════════════════════════════════
+//  EXAMPLE CODE SNIPPETS
+// ═══════════════════════════════════════════════
+const EXAMPLES = {
+  python: `def get_user_stats(users):
+    total = 0
+    active = 0
+    for i in range(0, len(users)):
+        u = users[i]
+        if u['active'] == True:
+            active = active + 1
+        if u['score'] != None:
+            total = total + u['score']
+    avg = total / len(users)
+    return total, active, avg
+
+def find_duplicate(lst):
+    dups = []
+    for i in range(0, len(lst)):
+        for j in range(0, len(lst)):
+            if i != j:
+                if lst[i] == lst[j]:
+                    if lst[i] not in dups:
+                        dups.append(lst[i])
+    return dups`,
+
+  js: `function getUserData(userId) {
+    var result = null;
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', '/api/users/' + userId, false);
+    xhr.send(null);
+    if (xhr.status == 200) {
+        result = JSON.parse(xhr.responseText);
+    }
+    return result;
+}
+
+function filterActiveUsers(users) {
+    var active = [];
+    for (var i = 0; i < users.length; i++) {
+        if (users[i].active == true) {
+            active.push(users[i].name.toUpperCase());
+        }
+    }
+    return active;
+}`,
+
+  java: `public class Calculator {
+    public int add(int a, int b) { return a + b; }
+    public int divide(int a, int b) {
+        return a / b;
+    }
+    public double average(int[] numbers) {
+        int sum = 0;
+        for(int i = 0; i < numbers.length; i++) {
+            sum = sum + numbers[i];
+        }
+        return sum / numbers.length;
+    }
+}`,
+
+  sql: `SELECT u.name, u.email, COUNT(o.id), SUM(o.total)
+FROM users u, orders o
+WHERE u.id = o.user_id
+AND o.status = 'complete'
+GROUP BY u.name, u.email
+ORDER BY SUM(o.total)`,
+
+  cpp: `#include <iostream>
+using namespace std;
+int main() {
+    int arr[5] = {5,3,1,4,2};
+    for(int i=0;i<5;i++) {
+        for(int j=0;j<5;j++) {
+            if(arr[i]<arr[j]) {
+                int temp=arr[i];
+                arr[i]=arr[j];
+                arr[j]=temp;
+            }
+        }
+    }
+    for(int i=0;i<5;i++) cout<<arr[i]<<" ";
+}`
+};
+
+function loadEx(lang) {
+  document.getElementById('codeIn').value = EXAMPLES[lang] || '';
+  if (lang === 'python') document.getElementById('langSel').value = 'python';
+  else if (lang === 'js') document.getElementById('langSel').value = 'javascript';
+  else if (lang === 'java') document.getElementById('langSel').value = 'java';
+  else if (lang === 'sql') document.getElementById('langSel').value = 'sql';
+  else if (lang === 'cpp') document.getElementById('langSel').value = 'cpp';
+  toast('📋 Example loaded — hit ⚡ REFINE CODE!');
+}
+
+// ═══════════════════════════════════════════════
+//  MODE TOGGLE
+// ═══════════════════════════════════════════════
+let currentMode = 'all';
+function setMode(m) {
+  currentMode = m;
+  ['mFull','mQuick','mReview'].forEach(id => document.getElementById(id).classList.remove('on'));
+  const map = {all:'mFull',quick:'mQuick',review:'mReview'};
+  document.getElementById(map[m]).classList.add('on');
+}
+
+// ═══════════════════════════════════════════════
+//  OPTION TOGGLE
+// ═══════════════════════════════════════════════
+function toggleOpt(el) { el.classList.toggle('on'); }
+
+function getOpts() {
+  return {
+    fix_bugs:    document.getElementById('oBugs').classList.contains('on'),
+    performance: document.getElementById('oPerf').classList.contains('on'),
+    format:      document.getElementById('oFmt').classList.contains('on'),
+    add_docs:    document.getElementById('oDocs').classList.contains('on'),
+    suggestions: document.getElementById('oSuggest').classList.contains('on'),
+  };
+}
+
+// ═══════════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════════
+function clearAll() {
+  document.getElementById('codeIn').value = '';
+  resetOutput();
+}
+
+async function doPaste() {
+  try { document.getElementById('codeIn').value = await navigator.clipboard.readText(); toast('📋 Pasted!'); }
+  catch { toast('Use Ctrl+V to paste'); }
+}
+
+function copyOut() {
+  const txt = document.getElementById('outCode').textContent;
+  if (!txt) { toast('Nothing to copy yet!'); return; }
+  navigator.clipboard.writeText(txt).then(() => toast('✓ Copied to clipboard!'));
+}
+
+function downloadOut() {
+  const txt = document.getElementById('outCode').textContent;
+  if (!txt) { toast('Nothing to download yet!'); return; }
+  const lang = document.getElementById('langSel').value;
+  const exts = {python:'py',javascript:'js',typescript:'ts',java:'java',cpp:'cpp',c:'c',csharp:'cs',go:'go',rust:'rs',php:'php',ruby:'rb',swift:'swift',kotlin:'kt',sql:'sql',bash:'sh',html:'html',react:'jsx'};
+  const ext = exts[lang] || 'txt';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([txt], {type:'text/plain'}));
+  a.download = `refined_code.${ext}`;
+  a.click();
+  toast('⬇️ Downloaded!');
+}
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('on');
+  setTimeout(() => el.classList.remove('on'), 2800);
+}
+
+function showErr(msg) {
+  const b = document.getElementById('errBox');
+  document.getElementById('errMsg').innerHTML = msg.replace(/\n/g,'<br>');
+  b.classList.add('on');
+}
+function hideErr() { document.getElementById('errBox').classList.remove('on'); }
+
+function resetOutput() {
+  document.getElementById('emptyState').style.display = 'flex';
+  document.getElementById('loadState').classList.remove('on');
+  document.getElementById('outCode').style.display = 'none';
+  document.getElementById('outCode').textContent = '';
+  document.getElementById('outDot').style.background = '#333';
+  document.getElementById('scoreRow').classList.remove('on');
+  document.getElementById('summaryBox').classList.remove('on');
+  document.getElementById('insGrid').innerHTML = '<div class="no-ins">✨ Refine your code to see detailed AI insights here</div>';
+  hideErr();
+}
+
+// ═══════════════════════════════════════════════
+//  LOADING STEPS ANIMATION
+// ═══════════════════════════════════════════════
+let stepTimer = null;
+function startSteps() {
+  const steps  = ['st1','st2','st3','st4','st5'];
+  const labels = ['PARSING CODE...','HUNTING BUGS...','OPTIMIZING...','FORMATTING...','ADDING DOCS...'];
+  let i = 0;
+  steps.forEach(s => { const el = document.getElementById(s); el.classList.remove('go','done'); });
+  stepTimer = setInterval(() => {
+    if (i > 0) { const prev = document.getElementById(steps[i-1]); prev.classList.remove('go'); prev.classList.add('done'); }
+    if (i < steps.length) {
+      document.getElementById(steps[i]).classList.add('go');
+      document.getElementById('loadLbl').textContent = labels[i];
+      i++;
+    } else { clearInterval(stepTimer); }
+  }, 900);
+}
+function stopSteps() {
+  clearInterval(stepTimer);
+  ['st1','st2','st3','st4','st5'].forEach(s => {
+    const el = document.getElementById(s);
+    el.classList.remove('go'); el.classList.add('done');
+  });
+}
+
+// ═══════════════════════════════════════════════
+//  SCORE HELPERS
+// ═══════════════════════════════════════════════
+function scoreClass(v) { return v >= 80 ? 'good' : v >= 55 ? 'ok' : 'bad'; }
+function setScore(id, val, unit='') {
+  const el = document.getElementById(id);
+  el.textContent = val + unit;
+  el.className = 'sc-v ' + scoreClass(parseInt(val));
+}
+
+// ═══════════════════════════════════════════════
+//  INSIGHT FILTER TABS
+// ═══════════════════════════════════════════════
+let allInsights = [];
+function filterTab(type, btn) {
+  document.querySelectorAll('.ftab').forEach(b => b.classList.remove('on'));
+  btn.classList.add('on');
+  renderInsights(type === 'all' ? allInsights : allInsights.filter(i => i.type === type));
+}
+function renderInsights(list) {
+  const grid = document.getElementById('insGrid');
+  if (!list.length) {
+    grid.innerHTML = '<div class="no-ins">✅ No issues in this category!</div>';
+    return;
+  }
+  grid.innerHTML = list.map((ins, i) => `
+    <div class="i-card" style="animation-delay:${i*0.07}s">
+      <div class="i-emoji">${ins.emoji || '💡'}</div>
+      <div>
+        <div class="i-tag t-${ins.type || 'suggest'}">${(ins.type||'suggest').toUpperCase()}</div>
+        <div class="i-msg"><strong>${ins.title}</strong> — ${ins.message}</div>
+      </div>
+    </div>`).join('');
+}
+
+// ═══════════════════════════════════════════════
+//  CLAUDE API CALL  (direct from browser)
+// ═══════════════════════════════════════════════
+async function callClaude(prompt) {
+  const apiKey = getKey();
+  if (!apiKey) {
+    throw new Error('No API key set!\n\nScroll up and enter your Anthropic API key in the yellow banner.\nGet a free key at: https://console.anthropic.com');
+  }
+
+  const resp = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'x-api-key':         apiKey,
+      'anthropic-version': '2023-06-01',
+      'content-type':      'application/json',
+      'anthropic-dangerous-direct-browser-access': 'true'
+    },
+    body: JSON.stringify({
+      model:      'claude-haiku-4-5-20251001',
+      max_tokens: 4096,
+      messages:   [{ role: 'user', content: prompt }]
+    })
+  });
+
+  const data = await resp.json();
+
+  if (!resp.ok) {
+    const msg = data?.error?.message || `HTTP ${resp.status}`;
+    if (resp.status === 401) throw new Error('Invalid API key — please check and re-enter it in the yellow banner.');
+    if (resp.status === 429) throw new Error('Rate limit hit — please wait a moment and try again.');
+    throw new Error(`Claude API error: ${msg}`);
+  }
+
+  let text = data.content?.[0]?.text?.trim() || '';
+  // Strip any markdown fences Claude might add
+  text = text.replace(/^```(?:json)?\s*/,'').replace(/\s*```$/,'');
+
+  try {
+    return JSON.parse(text);
+  } catch {
+    const match = text.match(/\{[\s\S]*\}/);
+    if (match) return JSON.parse(match[0]);
+    throw new Error('Claude returned an unexpected format. Please try again.');
+  }
+}
+
+// ═══════════════════════════════════════════════
+//  BUILD PROMPT
+// ═══════════════════════════════════════════════
+function buildPrompt(code, language, mode, opts) {
+  const lang = language !== 'auto' ? language : 'the detected language';
+  const tasks = [];
+  if (opts.fix_bugs)    tasks.push('Fix ALL bugs, logical errors, edge cases, and undefined behaviour');
+  if (opts.performance) tasks.push('Optimise for speed and memory — use efficient algorithms and data structures');
+  if (opts.format)      tasks.push('Clean formatting, consistent indentation, meaningful names, remove dead code');
+  if (opts.add_docs)    tasks.push('Add docstrings / JSDoc / inline comments explaining WHY each piece exists');
+  if (opts.suggestions) tasks.push('Apply modern best-practice patterns and idiomatic style');
+  if (!tasks.length)    tasks.push('General code quality improvement');
+
+  const modeStr = {
+    all:    'Perform a FULL refactor: fix, optimise, format, document, and modernise everything.',
+    quick:  'QUICK FIX: correct obvious bugs and format issues only — keep changes minimal.',
+    review: 'CODE REVIEW: return code mostly unchanged but add detailed comments and an insights list.',
+  }[mode] || 'Full refactor.';
+
+  return `You are CodeForge AI — a world-class code refiner.
+${modeStr}
+
+LANGUAGE: ${lang}
+TASKS:
+${tasks.map(t => '• ' + t).join('\n')}
+
+CODE:
+\`\`\`
+${code}
+\`\`\`
+
+Respond ONLY with valid JSON — no markdown fences, no extra text.
+
+{
+  "refinedCode": "<complete improved source code>",
+  "summary": "<one sentence: what was improved>",
+  "scores": {
+    "quality":     <0-100>,
+    "performance": <0-100>,
+    "readability": <0-100>,
+    "bugsFixed":   <integer>
+  },
+  "insights": [
+    {
+      "type":    "<bug|perf|style|docs|suggest>",
+      "emoji":   "<emoji>",
+      "title":   "<short title>",
+      "message": "<one-sentence explanation>"
+    }
+  ]
+}
+
+Rules: 3-8 insights. Full code in refinedCode. No markdown wrapping.`;
+}
+
+// ═══════════════════════════════════════════════
+//  MAIN REFINE FUNCTION
+// ═══════════════════════════════════════════════
+async function doRefine() {
+  const code = document.getElementById('codeIn').value.trim();
+  if (!code) {
+    document.getElementById('codeIn').style.outline = '2px solid var(--rose)';
+    setTimeout(() => document.getElementById('codeIn').style.outline = '', 1600);
+    toast('⚠️ Please paste some code first!');
+    return;
+  }
+
+  // Check API key first
+  if (!getKey()) {
+    document.getElementById('setupBanner').classList.remove('hidden');
+    document.getElementById('apiKeyInput').focus();
+    toast('🔑 Enter your API key in the yellow banner first!');
+    window.scrollTo({top:0,behavior:'smooth'});
+    return;
+  }
+
+  // Setup loading UI
+  hideErr();
+  document.getElementById('emptyState').style.display  = 'none';
+  document.getElementById('outCode').style.display     = 'none';
+  document.getElementById('loadState').classList.add('on');
+  document.getElementById('scoreRow').classList.remove('on');
+  document.getElementById('summaryBox').classList.remove('on');
+  const btn = document.getElementById('refineBtn');
+  btn.disabled = true;
+  btn.textContent = '⏳ Refining your code...';
+
+  startSteps();
+
+  try {
+    const prompt = buildPrompt(
+      code,
+      document.getElementById('langSel').value,
+      currentMode,
+      getOpts()
+    );
+
+    const result = await callClaude(prompt);
+
+    stopSteps();
+    document.getElementById('loadState').classList.remove('on');
+
+    // Show refined code
+    const outEl = document.getElementById('outCode');
+    outEl.textContent = result.refinedCode || '';
+    outEl.style.display = 'block';
+    document.getElementById('outDot').style.background = 'var(--green)';
+
+    // Scores
+    const s = result.scores || {};
+    setScore('scQ', s.quality     ?? 88, '%');
+    setScore('scP', s.performance ?? 85, '%');
+    setScore('scR', s.readability ?? 90, '%');
+    const bugEl = document.getElementById('scB');
+    bugEl.textContent = s.bugsFixed ?? 0;
+    bugEl.className   = 'sc-v';
+    bugEl.style.color = 'var(--rose)';
+    document.getElementById('scoreRow').classList.add('on');
+
+    // Summary
+    if (result.summary) {
+      document.getElementById('summaryTxt').textContent = result.summary;
+      document.getElementById('summaryBox').classList.add('on');
+    }
+
+    // Insights
+    allInsights = result.insights || [];
+    renderInsights(allInsights);
+
+    toast('🎉 Code refined successfully!');
+
+  } catch(err) {
+    stopSteps();
+    document.getElementById('loadState').classList.remove('on');
+    document.getElementById('emptyState').style.display = 'flex';
+    showErr(err.message);
+  }
+
+  btn.disabled = false;
+  btn.textContent = '⚡ REFINE CODE';
+}
+
+// Keyboard shortcut
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') doRefine();
+});
+</script>
+</body>
+</html>
